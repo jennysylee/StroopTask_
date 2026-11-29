@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stroop Task</title>
+
+  <!-- Excel export library -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --red: #d62828;
+      --green: #16803c;
+      --blue: #1769d2;
+      --ink: #222;
+      --muted: #666;
+      --border: #d8d8d8;
+      --panel: #f6f7f9;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f1f3f5;
+      color: var(--ink);
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 760px;
+      min-height: 480px;
+      padding: 32px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+      text-align: center;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 28px;
+    }
+
+    p {
+      line-height: 1.55;
+    }
+
+    .screen {
+      display: none;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .instructions {
+      max-width: 590px;
+      margin: 0 auto 24px;
+      text-align: left;
+    }
+
+    label {
+      display: block;
+      margin: 20px 0 8px;
+      font-weight: bold;
+    }
+
+    input {
+      width: 180px;
+      padding: 12px;
+      border: 1px solid #999;
+      border-radius: 6px;
+      font-size: 18px;
+      text-align: center;
+    }
+
+    button {
+      margin: 10px 5px 0;
+      padding: 12px 22px;
+      border: 0;
+      border-radius: 6px;
+      background: #174ea6;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #103b80;
+    }
+
+    button:disabled {
+      background: #9aa0a6;
+      cursor: not-allowed;
+    }
+
+    .key-list {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 20px 0;
+    }
+
+    .key-card {
+      min-width: 125px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    .key-letter {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .trial-info {
+      min-height: 26px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .fixation {
+      min-height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+      font-weight: bold;
+    }
+
+    .stimulus {
+      min-height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 52px;
+      font-weight: bold;
+      letter-spacing: 2px;
+    }
+
+    .feedback {
+      min-height: 34px;
+      margin-top: 8px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      margin: 20px 0;
+      overflow: hidden;
+      border-radius: 10px;
+      background: #e5e7eb;
+    }
+
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: #174ea6;
+      transition: width 0.15s linear;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .status-message {
+      min-height: 24px;
+      color: #a11;
+      font-size: 14px;
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 10px;
+      }
+
+      .container {
+        padding: 20px 14px;
+      }
+
+      .stimulus {
+        font-size: 40px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <h1>Stroop Task</h1>
+
+    <!-- Participant entry -->
+    <section id="participantScreen" class="screen active">
+      <div class="instructions">
+        <p>
+          In this task, you will see color words printed in different ink colors.
+          Your job is to respond to the <strong>ink color</strong>, not to the word.
+        </p>
+        <p>
+          Enter your assigned 3-digit participant number to begin.
+        </p>
+      </div>
+
+      <label for="participantNumber">Participant number</label>
+      <input
+        id="participantNumber"
+        type="text"
+        inputmode="numeric"
+        maxlength="3"
+        autocomplete="off"
+        placeholder="e.g., 007"
+      />
+
+      <div id="participantError" class="status-message" role="alert"></div>
+      <button id="continueButton">Continue</button>
+    </section>
+
+    <!-- Instructions -->
+    <section id="instructionScreen" class="screen">
+      <div class="instructions">
+        <h2>Instructions</h2>
+        <p>
+          Each trial begins with a fixation cross (+). A color word will then
+          appear. Respond as quickly and accurately as possible to the
+          <strong>color of the ink</strong>.
+        </p>
+        <p>Use these keys:</p>
+      </div>
+
+      <div class="key-list">
+        <div class="key-card">
+          <span class="key-letter">K</span>
+          <span style="color: var(--red); font-weight: bold;">RED ink</span>
+        </div>
+        <div class="key-card">
+          <span class="key-letter">M</span>
+          <span style="color: var(--blue); font-weight: bold;">BLUE ink</span>
+        </div>
+        <div class="key-card">
+          <span class="key-letter">P</span>
+          <span style="color: var(--green); font-weight: bold;">GREEN ink</span>
+        </div>
+      </div>
+
+      <div class="instructions">
+        <p>
+          You will complete <strong>15 practice trials</strong>, followed by
+          <strong>40 test trials</strong>. During practice, you will receive
+          feedback. During the test, you will not receive feedback.
+        </p>
+        <p class="small">
+          Please keep your fingers on the response keys and avoid pressing
+          other keys during the task.
+        </p>
+      </div>
+
+      <button id="startPracticeButton">Start practice</button>
+    </section>
+
+    <!-- Task -->
+    <section id="taskScreen" class="screen">
+      <div id="phaseLabel" class="trial-info"></div>
+      <div id="trialCounter" class="trial-info"></div>
+
+      <div class="progress-track">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+
+      <div id="stimulusArea" class="fixation">+</div>
+      <div id="feedbackArea" class="feedback"></div>
+
+      <p class="small">
+        K = red &nbsp; | &nbsp; M = blue &nbsp; | &nbsp; P = green
+      </p>
+    </section>
+
+    <!-- Between practice and test -->
+    <section id="practiceEndScreen" class="screen">
+      <h2>Practice complete</h2>
+      <p>
+        You have finished the practice trials. The test will begin next.
+        Remember to respond to the ink color, not the word.
+      </p>
+      <button id="startTestButton">Start test</button>
+    </section>
+
+    <!-- End -->
+    <section id="endScreen" class="screen">
+      <h2>Experiment complete</h2>
+      <p>Thank you for participating.</p>
+      <p id="completionSummary"></p>
+      <button id="downloadButton">Download Excel results</button>
+      <p id="downloadMessage" class="small"></p>
+      <p class="small">
+        Your file contains trial-level responses and a summary of your
+        performance.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    /*
+      Stimulus interpretation:
+      - First color = word
+      - Second color = ink color
+      - Correct response is based on ink color
+
+      Response mapping from the supplied source:
+      1 = red   -> K
+      2 = blue  -> M
+      3 = green -> P
+    */
+
+    const COLORS = {
+      red:   { label: "red",   hex: "#d62828", key: "k", code: 1 },
+      blue:  { label: "blue",  hex: "#1769d2", key: "m", code: 2 },
+      green: { label: "green", hex: "#16803c", key: "p", code: 3 }
+    };
+
+    const STIMULI = [
+      { word: "red",   ink: "green" },
+      { word: "red",   ink: "blue" },
+      { word: "red",   ink: "red" },
+      { word: "green", ink: "green" },
+      { word: "green", ink: "blue" },
+      { word: "green", ink: "red" },
+      { word: "blue",  ink: "green" },
+      { word: "blue",  ink: "blue" },
+      { word: "blue",  ink: "red" }
+    ];
+
+    const PRACTICE_TRIALS = 15;
+    const TEST_TRIALS = 40;
+    const FIXATION_MS = 500;
+    const FIXATION_CLEAR_MS = 200;
+    const STIMULUS_ONSET_DELAY_MS = 100;
+    const RESPONSE_DEADLINE_MS = 2000;
+    const FEEDBACK_MS = 500;
+
+    const screens = {
+      participant: document.getElementById("participantScreen"),
+      instructions: document.getElementById("instructionScreen"),
+      task: document.getElementById("taskScreen"),
+      practiceEnd: document.getElementById("practiceEndScreen"),
+      end: document.getElementById("endScreen")
+    };
+
+    const participantInput = document.getElementById("participantNumber");
+    const participantError = document.getElementById("participantError");
+    const stimulusArea = document.getElementById("stimulusArea");
+    const feedbackArea = document.getElementById("feedbackArea");
+    const phaseLabel = document.getElementById("phaseLabel");
+    const trialCounter = document.getElementById("trialCounter");
+    const progressBar = document.getElementById("progressBar");
+
+    let participantNumber = "";
+    let phase = "practice";
+    let trialList = [];
+    let trialIndex = 0;
+    let currentTrial = null;
+    let currentTrialStart = null;
+    let responseReceived = false;
+    let taskRunning = false;
+    let trialData = [];
+    let trialTimeouts = [];
+
+    function showScreen(screenToShow) {
+      Object.values(screens).forEach(screen => screen.classList.remove("active"));
+      screenToShow.classList.add("active");
+    }
+
+    function clearTrialTimeouts() {
+      trialTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+      trialTimeouts = [];
+    }
+
+    function schedule(callback, delay) {
+      const timeoutId = setTimeout(callback, delay);
+      trialTimeouts.push(timeoutId);
+      return timeoutId;
+    }
+
+    function shuffle(array) {
+      const shuffled = array.slice();
+
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+
+      return shuffled;
+    }
+
+    function makeTrials(count, trialPhase) {
+      const trials = [];
+
+      for (let i = 0; i < count; i++) {
+        const stimulus = STIMULI[i % STIMULI.length];
+
+        trials.push({
+          ...stimulus,
+          phase: trialPhase,
+          correctColor: stimulus.ink,
+          correctKey: COLORS[stimulus.ink].key,
+          correctCode: COLORS[stimulus.ink].code
+        });
+      }
+
+      return shuffle(trials);
+    }
+
+    function startPhase(newPhase) {
+      clearTrialTimeouts();
+
+      phase = newPhase;
+      trialIndex = 0;
+      responseReceived = false;
+      taskRunning = true;
+
+      const count = newPhase === "practice" ? PRACTICE_TRIALS : TEST_TRIALS;
+      trialList = makeTrials(count, newPhase);
+
+      showScreen(screens.task);
+      updateTrialDisplay();
+      runNextTrial();
+    }
+
+    function updateTrialDisplay() {
+      const total = trialList.length;
+      const shownTrial = Math.min(trialIndex + 1, total);
+
+      phaseLabel.textContent =
+        phase === "practice" ? "Practice" : "Test";
+
+      trialCounter.textContent = `Trial ${shownTrial} of ${total}`;
+
+      const completed = trialIndex / total * 100;
+      progressBar.style.width = `${completed}%`;
+    }
+
+    function runNextTrial() {
+      clearTrialTimeouts();
+
+      if (trialIndex >= trialList.length) {
+        taskRunning = false;
+        progressBar.style.width = "100%";
+
+        if (phase === "practice") {
+          showScreen(screens.practiceEnd);
+        } else {
+          finishExperiment();
+        }
+
+        return;
+      }
+
+      currentTrial = trialList[trialIndex];
+      responseReceived = false;
+      currentTrialStart = null;
+
+      feedbackArea.textContent = "";
+      stimulusArea.className = "fixation";
+      stimulusArea.textContent = "+";
+      updateTrialDisplay();
+
+      schedule(() => {
+        stimulusArea.textContent = "";
+
+        schedule(() => {
+          showStimulus();
+        }, STIMULUS_ONSET_DELAY_MS);
+      }, FIXATION_MS + FIXATION_CLEAR_MS);
+    }
+
+    function showStimulus() {
+      stimulusArea.className = "stimulus";
+      stimulusArea.textContent = currentTrial.word.toUpperCase();
+      stimulusArea.style.color = COLORS[currentTrial.ink].hex;
+
+      currentTrialStart = performance.now();
+
+      schedule(() => {
+        if (!responseReceived) {
+          recordResponse(null, null, "timeout");
+        }
+      }, RESPONSE_DEADLINE_MS);
+    }
+
+    function recordResponse(key, responseCode, responseStatus) {
+      if (responseReceived || !currentTrialStart) return;
+
+      responseReceived = true;
+
+      const reactionTime = Math.round(performance.now() - currentTrialStart);
+      const isCorrect = responseStatus === "timeout"
+        ? false
+        : key === currentTrial.correctKey;
+
+      const status = responseStatus === "timeout"
+        ? "timeout"
+        : (isCorrect ? "correct" : "incorrect");
+
+      const row = {
+        participant_number: participantNumber,
+        phase: currentTrial.phase,
+        trial_number: trialIndex + 1,
+        word: currentTrial.word,
+        ink_color: currentTrial.ink,
+        stimulus: `${currentTrial.word} ${currentTrial.ink}`,
+        correct_response: currentTrial.correctKey.toUpperCase(),
+        correct_response_code: currentTrial.correctCode,
+        participant_response: key ? key.toUpperCase() : "",
+        participant_response_code: responseCode === null ? "" : responseCode,
+        accuracy: isCorrect ? 1 : 0,
+        status: status,
+        reaction_time_ms: responseStatus === "timeout" ? "" : reactionTime
+      };
+
+      trialData.push(row);
+
+      clearTrialTimeouts();
+
+      if (phase === "practice") {
+        feedbackArea.textContent = isCorrect ? "Correct" : "Incorrect";
+        feedbackArea.style.color = isCorrect ? "#16803c" : "#b42318";
+      } else {
+        feedbackArea.textContent = "";
+      }
+
+      schedule(() => {
+        trialIndex++;
+        runNextTrial();
+      }, FEEDBACK_MS);
+    }
+
+    function handleKeyPress(event) {
+      if (!taskRunning || !currentTrialStart || responseReceived) return;
+
+      const key = event.key.toLowerCase();
+
+      if (!["k", "m", "p"].includes(key)) return;
+
+      event.preventDefault();
+
+      const responseColor = Object.keys(COLORS).find(
+        color => COLORS[color].key === key
+      );
+
+      recordResponse(key, COLORS[responseColor].code, "response");
+    }
+
+    function finishExperiment() {
+      showScreen(screens.end);
+
+      const testRows = trialData.filter(row => row.phase === "test");
+      const correct = testRows.filter(row => row.accuracy === 1).length;
+      const total = testRows.length;
+      const accuracy = total ? Math.round((correct / total) * 100) : 0;
+
+      document.getElementById("completionSummary").textContent =
+        `Test accuracy: ${correct} / ${total} (${accuracy}%).`;
+    }
+
+    function downloadExcel() {
+      const downloadMessage = document.getElementById("downloadMessage");
+
+      if (typeof XLSX === "undefined") {
+        downloadMessage.textContent =
+          "Excel export could not load. Check your internet connection and try again.";
+        return;
+      }
+
+      const testRows = trialData.filter(row => row.phase === "test");
+      const practiceRows = trialData.filter(row => row.phase === "practice");
+
+      function summarize(rows, label) {
+        const responded = rows.filter(row => row.status !== "timeout");
+        const correct = rows.filter(row => row.accuracy === 1);
+        const rtValues = correct
+          .map(row => Number(row.reaction_time_ms))
+          .filter(value => Number.isFinite(value) && value > 0);
+
+        const meanRT = rtValues.length
+          ? Math.round(rtValues.reduce((sum, value) => sum + value, 0) / rtValues.length)
+          : "";
+
+        return {
+          participant_number: participantNumber,
+          phase: label,
+          trials_presented: rows.length,
+          correct_responses: correct.length,
+          incorrect_responses: rows.filter(row => row.status === "incorrect").length,
+          timeouts: rows.filter(row => row.status === "timeout").length,
+          accuracy_percent: rows.length
+            ? Math.round(correct.length / rows.length * 100)
+            : 0,
+          mean_correct_reaction_time_ms: meanRT,
+          responses_made: responded.length
+        };
+      }
+
+      const summaryRows = [
+        summarize(practiceRows, "practice"),
+        summarize(testRows, "test")
+      ];
+
+      const trialSheet = XLSX.utils.json_to_sheet(trialData);
+      const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, summarySheet, "Summary");
+      XLSX.utils.book_append_sheet(workbook, trialSheet, "Trial Data");
+
+      const filename = `stroop_${participantNumber}.xlsx`;
+      XLSX.writeFile(workbook, filename);
+      downloadMessage.textContent = "Your Excel file has been generated.";
+    }
+
+    document.getElementById("continueButton").addEventListener("click", () => {
+      const enteredNumber = participantInput.value.trim();
+
+      if (!/^\d{3}$/.test(enteredNumber)) {
+        participantError.textContent =
+          "Please enter exactly 3 digits (0–9).";
+        return;
+      }
+
+      participantNumber = enteredNumber;
+      participantError.textContent = "";
+      showScreen(screens.instructions);
+    });
+
+    participantInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        document.getElementById("continueButton").click();
+      }
+    });
+
+    document.getElementById("startPracticeButton").addEventListener("click", () => {
+      startPhase("practice");
+    });
+
+    document.getElementById("startTestButton").addEventListener("click", () => {
+      startPhase("test");
+    });
+
+    document.getElementById("downloadButton").addEventListener("click", downloadExcel);
+
+    document.addEventListener("keydown", handleKeyPress);
+  </script>
+</body>
+</html>
